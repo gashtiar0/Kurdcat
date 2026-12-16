@@ -45,7 +45,7 @@ class PreviewController(private val ctx: Context) {
                 imageFrame = bitmap
             }
 
-            override fun onDisposed() {}
+            override fun onDisabled() {}
         })
         player.addListener(object : Player.Listener {
             override fun onIsPlayingChanged(playing: Boolean) {

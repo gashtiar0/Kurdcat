@@ -27,7 +27,6 @@ import androidx.media3.effect.OverlayEffect
 import androidx.media3.effect.OverlaySettings
 import androidx.media3.effect.Presentation
 import androidx.media3.effect.SpeedChangeEffect
-import androidx.media3.effect.StaticOverlaySettings
 import androidx.media3.effect.TextOverlay
 import androidx.media3.effect.TextureOverlay
 import androidx.media3.transformer.Composition
@@ -90,11 +89,11 @@ object Exporter {
         }
         val ndcX = t.x * 2f - 1f
         val ndcY = 1f - t.y * 2f
-        val shown = StaticOverlaySettings.Builder()
+        val shown = OverlaySettings.Builder()
             .setBackgroundFrameAnchor(ndcX, ndcY)
             .setOverlayFrameAnchor(0f, 0f)
             .build()
-        val hidden = StaticOverlaySettings.Builder()
+        val hidden = OverlaySettings.Builder()
             .setBackgroundFrameAnchor(ndcX, ndcY)
             .setOverlayFrameAnchor(0f, 0f)
             .setAlphaScale(0f)
