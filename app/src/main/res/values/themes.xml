@@ -1,0 +1,9 @@
+<resources>
+    <style name="Theme.Kurdcat" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/kc_bg</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
+    <color name="kc_bg">#EEF0F8</color>
+    <color name="kc_icon_bg">#14182A</color>
+</resources>
