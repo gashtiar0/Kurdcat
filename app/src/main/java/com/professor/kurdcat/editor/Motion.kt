@@ -214,9 +214,10 @@ class ClipMotionEffect(
     override fun getMatrix(presentationTimeUs: Long): Matrix {
         val t = animator.state(localMs(presentationTimeUs), s)
         m.reset()
-        val sc = t.scale * s.scale
+        val sc = (t.scale * s.scale).coerceAtLeast(0.01f)
+        val sx = if (kotlin.math.abs(s.scaleX) < 0.02f) 0.02f else s.scaleX
         // work in an aspect-corrected space so rotation does not skew
-        m.postScale(sc * s.scaleX * aspect, sc)
+        m.postScale(sc * sx * aspect, sc)
         m.postRotate(-(t.rotation + s.rot))
         m.postScale(1f / aspect, 1f)
         m.postTranslate(t.x + s.x, -(t.y + s.y))
