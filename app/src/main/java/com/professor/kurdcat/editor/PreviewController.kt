@@ -73,7 +73,6 @@ class PreviewController(private val ctx: Context) {
 
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                 applyClipParams()
-                updateEffects()
             }
 
             override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
@@ -150,30 +149,24 @@ class PreviewController(private val ctx: Context) {
 
     private fun updateEffects() {
         val p = project ?: return
-        val idx = player.currentMediaItemIndex.coerceIn(0, (clips.size - 1).coerceAtLeast(0))
-        val clip = clips.getOrNull(idx)
-        val next = clips.getOrNull(idx + 1)
         activeKey = Pipeline.activeKey(p, positionMs)
+        val motionKey = p.clips.map { listOf(it.outDurationMs, it.keyframes, it.base, it.transitionIn, it.transitionMs, it.rotation, it.flipH, it.flipV) }
         val key = listOf(
-            idx, clip, next?.transitionIn, next?.transitionMs, p.filterId, p.filterIntensity, p.grade, p.lut,
-            p.lutIntensity, p.aspect, activeKey, p.layers, p.effects,
+            motionKey, p.filterId, p.filterIntensity, p.grade, p.lut, p.lutIntensity, p.aspect, activeKey, p.layers, p.effects, effectsLevel,
         )
         if (key == effectsKey) return
         effectsKey = key
-        val list = ArrayList<Effect>()
-        if (clip != null && !clip.isImage) {
-            val (w, h) = Pipeline.size(p, 720)
-            val st = starts[idx]
-            list += Pipeline.clipEffects(p, idx, w, h, forExport = false) { _ -> clock() - st }
-        }
-        val look = Pipeline.look(ctx, p)
-        list += Pipeline.previewGlobal(ctx, p, positionMs, look) { clock() }
+        val list = Pipeline.preview(ctx, p, positionMs) { clock() }
         val final = when (effectsLevel) {
             2 -> list
-            1 -> list.filter { it !is ShaderFx && it !is ClipMotionEffect && it !is androidx.media3.effect.TimestampWrapper }
+            1 -> list.filter { it !is ShaderFx && it !is TimelineMotionEffect }
             else -> emptyList()
         }
         runCatching { player.setVideoEffects(final) }
+        // a paused player only processes new frames after a seek – refresh so changes show at once
+        if (!player.isPlaying && player.mediaItemCount > 0) {
+            player.seekTo(player.currentMediaItemIndex, player.currentPosition)
+        }
     }
 
     fun refreshEffects() {

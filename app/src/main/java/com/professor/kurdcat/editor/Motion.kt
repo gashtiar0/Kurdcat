@@ -243,3 +243,68 @@ fun clipFxEffect(animator: ClipAnimator, localMs: (Long) -> Long): ShaderFx {
         f.q[3] = lm / 1000f
     }
 }
+
+
+/** One clip's timing for the clock-driven preview effects. */
+class TimedAnimator(val startMs: Long, val durMs: Long, val animator: ClipAnimator, val rotation: Int, val flipH: Boolean, val flipV: Boolean)
+
+private fun List<TimedAnimator>.at(ms: Long): TimedAnimator? {
+    if (isEmpty()) return null
+    var lo = 0
+    var hi = size - 1
+    while (lo < hi) {
+        val mid = (lo + hi + 1) / 2
+        if (this[mid].startMs <= ms) lo = mid else hi = mid - 1
+    }
+    return this[lo]
+}
+
+/** Preview motion for the whole timeline, built once; the current clip is found from [clock]. */
+@UnstableApi
+class TimelineMotionEffect(
+    private val clips: List<TimedAnimator>,
+    private val aspect: Float,
+    private val clock: () -> Long,
+) : MatrixTransformation {
+    private val s = TState()
+    private val m = Matrix()
+
+    override fun getMatrix(presentationTimeUs: Long): Matrix {
+        m.reset()
+        val now = clock()
+        val e = clips.at(now) ?: return m
+        val t = e.animator.state((now - e.startMs).coerceIn(0, e.durMs), s)
+        val sc = (t.scale * s.scale).coerceAtLeast(0.01f)
+        val sx0 = if (kotlin.math.abs(s.scaleX) < 0.02f) 0.02f else s.scaleX
+        val fx = if (e.flipH) -1f else 1f
+        val fy = if (e.flipV) -1f else 1f
+        m.postScale(sc * sx0 * fx * aspect, sc * fy)
+        m.postRotate(-(t.rotation + s.rot + e.rotation))
+        m.postScale(1f / aspect, 1f)
+        m.postTranslate(t.x + s.x, -(t.y + s.y))
+        return m
+    }
+}
+
+@UnstableApi
+fun timelineClipFx(clips: List<TimedAnimator>, clock: () -> Long): ShaderFx {
+    val s = TState()
+    return ShaderFx(FxShaders.CLIP_FRAG) { _, f ->
+        val now = clock()
+        val e = clips.at(now)
+        if (e == null) {
+            f.p.fill(0f); f.q.fill(0f)
+        } else {
+            val lm = (now - e.startMs).coerceIn(0, e.durMs)
+            val t = e.animator.state(lm, s)
+            f.p[0] = (1f - (1f - s.black) * t.opacity.coerceIn(0f, 1f)).coerceIn(0f, 1f)
+            f.p[1] = s.white.coerceIn(0f, 1f)
+            f.p[2] = s.blur
+            f.p[3] = s.glitch
+            f.q[0] = s.pixel
+            f.q[1] = s.iris
+            f.q[2] = s.wipe
+            f.q[3] = lm / 1000f
+        }
+    }
+}

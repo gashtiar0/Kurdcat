@@ -127,9 +127,25 @@ object Pipeline {
         return out
     }
 
-    /** Global effects for the preview at time [posMs]; [clock] gives the live position. */
-    fun previewGlobal(ctx: Context, p: Project, posMs: Long, look: Look, clock: () -> Long): List<Effect> {
+    /**
+     * The whole preview chain. It does not depend on the current clip, so it is only rebuilt when the
+     * look, layers or effects change – playback itself never rebuilds it (no stutter at cuts).
+     */
+    fun preview(ctx: Context, p: Project, posMs: Long, clock: () -> Long): List<Effect> {
         val out = ArrayList<Effect>()
+        val (w, h) = size(p, 540)
+        out += Presentation.createForWidthAndHeight(w, h, Presentation.LAYOUT_SCALE_TO_FIT)
+        val starts = p.clipStarts()
+        val timed = p.clips.mapIndexed { i, c ->
+            val next = p.clips.getOrNull(i + 1)
+            TimedAnimator(starts[i], c.outDurationMs, ClipAnimator(c, c.outDurationMs, next?.transitionIn ?: "none", next?.transitionMs ?: 0), c.rotation, c.flipH, c.flipV)
+        }
+        val anyMotion = timed.any { it.animator.hasMotion || it.rotation != 0 || it.flipH || it.flipV }
+        if (anyMotion) {
+            out += TimelineMotionEffect(timed, w.toFloat() / h, clock)
+            out += timelineClipFx(timed, clock)
+        }
+        val look = look(ctx, p)
         if (!look.isIdentity) out += look.toLutEffect()
         out += spatialEffects(spatial(p.filterId, p.filterIntensity, p.grade)) { clock() / 1000f }
         for (l in p.layers) {
@@ -139,15 +155,24 @@ object Pipeline {
             out += spatialEffects(spatial(l.filterId, l.filterIntensity, l.grade)) { clock() / 1000f }
         }
         for (fx in p.effects) {
-            if (posMs !in fx.startMs until fx.endMs) continue
             val def = FxLibrary.byId(fx.fxId) ?: continue
-            out += FxLibrary.effect(def, fx.intensity) { (clock() - fx.startMs) / 1000f }
+            val frag = FxShaders.fragment(def.kind)
+            out += ShaderFx(frag) { _, f ->
+                val now = clock()
+                f.time = (now - fx.startMs) / 1000f
+                f.intensity = if (now >= fx.startMs && now < fx.endMs) fx.intensity else 0f
+                def.p.copyInto(f.p)
+            }
         }
         return out
     }
 
-    /** Key describing which time-ranged items are active, to know when to rebuild preview effects. */
+    /** Only adjustment layers need a rebuild when the playhead enters/leaves them. */
     fun activeKey(p: Project, posMs: Long): String =
+        p.layers.filter { posMs in it.startMs until it.endMs }.joinToString(",") { it.id }
+
+    @Suppress("unused")
+    private fun activeKeyAll(p: Project, posMs: Long): String =
         p.layers.filter { posMs in it.startMs until it.endMs }.joinToString(",") { it.id } + "|" +
             p.effects.filter { posMs in it.startMs until it.endMs }.joinToString(",") { it.id }
 }

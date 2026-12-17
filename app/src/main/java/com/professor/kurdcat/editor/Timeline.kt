@@ -149,7 +149,7 @@ fun TimelineCard(
         ) {
             Text("هێڵی کات", style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.width(8.dp))
-            SoftPill("${formatShort(ctrl.positionMs)} / ${formatShort(project.durationMs)}")
+            TimePill(ctrl, project.durationMs)
             Spacer(Modifier.weight(1f))
             RoundIconButton(Icons.AutoMirrored.Rounded.Undo, size = 32.dp, enabled = state.canUndo) { state.undo() }
             RoundIconButton(Icons.AutoMirrored.Rounded.Redo, size = 32.dp, enabled = state.canRedo) { state.redo() }
@@ -185,8 +185,10 @@ private fun Tracks(state: EditorState, ctrl: PreviewController, onAddClip: () ->
     LaunchedEffect(scroll.isScrollInProgress) {
         if (!scroll.isScrollInProgress) userScroll = false
     }
-    LaunchedEffect(ctrl.positionMs, pxPerMs) {
-        if (!userScroll) scroll.scrollTo((ctrl.positionMs * pxPerMs).roundToInt())
+    LaunchedEffect(pxPerMs) {
+        snapshotFlow { ctrl.positionMs }.collect { pos ->
+            if (!userScroll) scroll.scrollTo((pos * pxPerMs).roundToInt())
+        }
     }
     LaunchedEffect(pxPerMs) {
         snapshotFlow { scroll.value }.collect { v ->
@@ -703,4 +705,10 @@ private fun Transport(state: EditorState, ctrl: PreviewController, onAddClip: ()
         Spacer(Modifier.weight(1f))
         RoundIconButton(Icons.Rounded.Add, size = 34.dp, bg = KC.Navy, tint = Color.White) { onAddClip() }
     }
+}
+
+@UnstableApi
+@Composable
+private fun TimePill(ctrl: PreviewController, total: Long) {
+    SoftPill("${formatShort(ctrl.positionMs)} / ${formatShort(total)}")
 }
