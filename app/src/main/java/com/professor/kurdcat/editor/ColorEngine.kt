@@ -24,135 +24,133 @@ data class FilterPreset(
     val mono: Boolean = false,
     val monoR: Float = 0.3f, val monoG: Float = 0.59f, val monoB: Float = 0.11f,
     val tintR: Float = 1f, val tintG: Float = 1f, val tintB: Float = 1f,
+    /** Optional 3x3 channel mixer, row-major (r', g', b'). */
+    val mixer: FloatArray? = null,
+    /** Optional tone curves as x,y pairs (0..1): master, red, green, blue. */
+    val curve: FloatArray? = null,
+    val curveR: FloatArray? = null,
+    val curveG: FloatArray? = null,
+    val curveB: FloatArray? = null,
 )
 
 object Filters {
-    val categories = listOf("هەموو", "کوردستان", "سینەمایی", "فیلم", "ڤینتەیج", "سروشت", "پۆرترێت", "خواردن", "شەو", "پاستێل", "دراماتیک", "ڕەش و سپی")
+    val categories = listOf("هەموو", "تایبەت", "ژیان", "خواردن", "سینەما", "ڕێترۆ", "سروشت", "ستایل", "شەو", "ڕەش و سپی", "کوردستان")
 
     val presets: List<FilterPreset> by lazy { build() }
 
     fun byId(id: String) = presets.firstOrNull { it.id == id } ?: presets.first()
 
+    // curve helpers
+    private fun pts(vararg v: Float) = v
+    private fun s(k: Float) = pts(0f, 0f, 0.25f, 0.25f - k, 0.75f, 0.75f + k, 1f, 1f)
+    private fun matte(lift: Float, top: Float = 0.96f) = pts(0f, lift, 0.25f, 0.25f + lift * 0.4f, 0.75f, 0.74f, 1f, top)
+
     private fun build(): List<FilterPreset> {
         val out = ArrayList<FilterPreset>()
         out += FilterPreset("none", "--", "ئەسڵی", "هەموو")
-        fun add(cat: String, prefix: String, names: List<String>, mono: Boolean = false, tint: (Int) -> Triple<Float, Float, Float> = { Triple(1f, 1f, 1f) }, gen: (Int, Float) -> Grade) {
-            names.forEachIndexed { i, n ->
-                val t = if (names.size == 1) 0.5f else i / (names.size - 1f)
-                val (tr, tg, tb) = tint(i)
-                out += FilterPreset(
-                    id = "${prefix.lowercase()}$i", code = "$prefix-${(i + 1).toString().padStart(2, '0')}",
-                    name = n, category = cat, grade = gen(i, t), mono = mono, tintR = tr, tintG = tg, tintB = tb,
-                )
-            }
-        }
-        // ---- Kurdistan (12)
-        val kurd = listOf(
-            "هەولێر" to Grade(warmth = 0.45f, contrast = 0.1f, saturation = 0.1f, highHue = 40f, highAmt = 0.2f),
-            "سلێمانی" to Grade(fade = 0.25f, saturation = -0.15f, contrast = -0.1f, brightness = 0.08f),
-            "دهۆک" to Grade(tint = -0.25f, saturation = 0.15f, shadowHue = 150f, shadowAmt = 0.2f),
-            "زاگرۆس" to Grade(warmth = -0.4f, contrast = 0.15f, highlights = -0.2f, shadowHue = 210f, shadowAmt = 0.25f),
-            "نەورۆز" to Grade(saturation = 0.45f, vibrance = 0.3f, contrast = 0.15f, warmth = 0.15f),
-            "ئامێدی" to Grade(warmth = 0.55f, highHue = 35f, highAmt = 0.35f, saturation = 0.15f, exposure = 0.05f),
-            "کەرکووک" to Grade(warmth = 0.6f, contrast = 0.25f, saturation = 0.25f, shadowHue = 10f, shadowAmt = 0.2f),
-            "قەندیل" to Grade(warmth = -0.2f, saturation = -0.25f, exposure = 0.12f, highlights = 0.1f),
-            "هەڵەبجە" to Grade(saturation = -0.3f, fade = 0.15f, warmth = 0.1f, contrast = 0.05f),
-            "ڕەواندز" to Grade(vibrance = 0.4f, tint = -0.15f, shadows = 0.2f, contrast = 0.1f),
-            "زاخۆ" to Grade(warmth = 0.25f, midHue = 30f, midAmt = 0.15f, contrast = 0.12f),
-            "کۆیە" to Grade(fade = 0.2f, warmth = 0.2f, saturation = -0.1f, shadowHue = 30f, shadowAmt = 0.15f),
+        val counters = HashMap<String, Int>()
+        val prefix = mapOf(
+            "تایبەت" to "FT", "ژیان" to "LF", "خواردن" to "FD", "سینەما" to "MV", "ڕێترۆ" to "RT",
+            "سروشت" to "NT", "ستایل" to "ST", "شەو" to "NG", "ڕەش و سپی" to "BW", "کوردستان" to "KR",
         )
-        kurd.forEachIndexed { i, (n, g) -> out += FilterPreset("kr$i", "KR-${(i + 1).toString().padStart(2, '0')}", n, "کوردستان", g) }
-        // ---- Cinematic (12): teal & orange family
-        add("سینەمایی", "CN", listOf("هۆلیوود", "تیل و پرتەقاڵی", "ئەکشن", "دراما", "تریلەر", "مارڤڵ", "بیابان", "داهاتوو", "نوار", "ئێپیک", "ئاوابوون", "شەقام")) { i, t ->
-            Grade(
-                contrast = 0.15f + 0.15f * t, saturation = -0.1f + 0.2f * ((i * 7) % 5) / 4f,
-                shadowHue = 190f + 20f * t, shadowAmt = 0.25f + 0.2f * t,
-                highHue = 30f + 10f * ((i * 3) % 4), highAmt = 0.2f + 0.15f * (1 - t),
-                highlights = -0.15f, blacks = -0.1f * t, fade = if (i % 4 == 3) 0.1f else 0f,
+        fun f(
+            cat: String, name: String, g: Grade = Grade(), mono: Boolean = false,
+            monoMix: Triple<Float, Float, Float> = Triple(0.3f, 0.59f, 0.11f),
+            tint: Triple<Float, Float, Float> = Triple(1f, 1f, 1f),
+            mixer: FloatArray? = null, curve: FloatArray? = null,
+            r: FloatArray? = null, gc: FloatArray? = null, b: FloatArray? = null,
+        ) {
+            val n = (counters[cat] ?: 0) + 1
+            counters[cat] = n
+            val pre = prefix[cat] ?: "FX"
+            out += FilterPreset(
+                id = pre.lowercase() + n, code = "$pre-${n.toString().padStart(2, '0')}", name = name, category = cat,
+                grade = g, mono = mono, monoR = monoMix.first, monoG = monoMix.second, monoB = monoMix.third,
+                tintR = tint.first, tintG = tint.second, tintB = tint.third,
+                mixer = mixer, curve = curve, curveR = r, curveG = gc, curveB = b,
             )
         }
-        // ---- Film emulation (12)
-        add("فیلم", "FL", listOf("کۆداک", "فوجی", "پۆرترا", "ئێکتا", "ڤێلڤیا", "سینستیل", "ئیلفۆرد کاڵ", "ئەگفا", "پۆلارۆید", "ئینستاکس", "سوپەر ٨", "٣٥ میلیمەتر")) { i, t ->
-            Grade(
-                fade = 0.08f + 0.12f * ((i * 5) % 3) / 2f, contrast = 0.05f + 0.15f * t,
-                warmth = listOf(0.25f, -0.1f, 0.15f, 0.05f, 0.1f, -0.2f, 0f, 0.2f, 0.3f, 0.1f, 0.35f, 0.15f)[i],
-                tint = listOf(0f, -0.1f, 0.05f, 0f, -0.05f, 0.1f, 0f, -0.05f, 0.1f, 0.05f, 0f, 0f)[i],
-                saturation = listOf(0.1f, 0.05f, -0.1f, 0.25f, 0.4f, 0f, -0.2f, 0.05f, -0.15f, 0.1f, -0.1f, 0f)[i],
-                shadowHue = 200f + 40f * t, shadowAmt = 0.12f, highHue = 45f, highAmt = 0.12f,
-                grain = 0.25f + 0.25f * t,
-            )
-        }
-        // ---- Vintage (10)
-        add("ڤینتەیج", "VN", listOf("کۆن", "ساڵانی ٧٠", "ساڵانی ٨٠", "ساڵانی ٩٠", "وێنەی باپیر", "کارتپۆستاڵ", "قاوەیی", "کاغەزی کۆن", "تەلەفزیۆنی کۆن", "بیرەوەری")) { i, t ->
-            Grade(
-                fade = 0.2f + 0.15f * t, saturation = -0.25f - 0.25f * t, warmth = 0.3f + 0.2f * ((i * 3) % 4) / 3f,
-                contrast = -0.05f + 0.1f * ((i * 7) % 3) / 2f, highHue = 40f, highAmt = 0.25f,
-                vignette = 0.3f + 0.3f * t, grain = 0.2f + 0.3f * t,
-            )
-        }
-        // ---- Nature (10)
-        add("سروشت", "NT", listOf("بەهار", "دارستان", "کێڵگە", "دەریاچە", "شاخ", "گوڵ", "ئاسمانی شین", "تاڤگە", "پاییز", "بەفر")) { i, t ->
-            when (i) {
-                8 -> Grade(warmth = 0.5f, saturation = 0.25f, midHue = 25f, midAmt = 0.2f)
-                9 -> Grade(warmth = -0.35f, exposure = 0.15f, saturation = -0.2f)
-                else -> Grade(vibrance = 0.3f + 0.3f * t, saturation = 0.1f, tint = -0.2f + 0.15f * ((i * 3) % 3), warmth = -0.15f + 0.3f * ((i * 5) % 4) / 3f, contrast = 0.1f, shadows = 0.1f)
-            }
-        }
-        // ---- Portrait (10)
-        add("پۆرترێت", "PT", listOf("پێستی نەرم", "گەرم", "ڕووناک", "سروشتی", "مۆد", "بووک", "پڕشنگدار", "ڕۆمانسی", "هێمن", "ستۆدیۆ")) { i, t ->
-            Grade(
-                warmth = 0.1f + 0.25f * ((i * 3) % 4) / 3f, exposure = 0.05f + 0.1f * t, contrast = -0.1f + 0.2f * ((i * 7) % 3) / 2f,
-                saturation = -0.1f + 0.15f * ((i * 5) % 3) / 2f, highlights = -0.15f, shadows = 0.15f, tint = 0.08f,
-                fade = if (i % 3 == 0) 0.08f else 0f,
-            )
-        }
-        // ---- Food (8)
-        add("خواردن", "FD", listOf("خواردنی گەرم", "شیرینی", "میوە", "چێشتخانە", "نان", "چا", "قاوە", "کەباب")) { i, t ->
-            Grade(warmth = 0.2f + 0.3f * t, saturation = 0.2f + 0.2f * ((i * 3) % 3) / 2f, vibrance = 0.25f, contrast = 0.12f, exposure = 0.05f)
-        }
-        // ---- Night (8)
-        add("شەو", "NG", listOf("شەوی شار", "نیۆن", "مانگەشەو", "سایبەرپەنک", "شەوی شین", "ئەستێرە", "چرا", "نیوەشەو")) { i, t ->
-            Grade(
-                warmth = -0.5f + 0.3f * ((i * 3) % 3) / 2f, tint = if (i == 1 || i == 3) 0.35f else 0f, contrast = 0.2f,
-                exposure = -0.1f, saturation = 0.2f * ((i * 5) % 3) / 2f, shadowHue = 230f + 40f * t, shadowAmt = 0.35f,
-                highHue = if (i == 3) 300f else 200f, highAmt = 0.2f,
-            )
-        }
-        // ---- Pastel (8)
-        add("پاستێل", "PS", listOf("پەمەیی", "شینی کاڵ", "یاسەمەن", "مینت", "هەور", "ڕۆژی بەهار", "خەون", "شەکر")) { i, t ->
-            Grade(
-                fade = 0.25f, contrast = -0.2f, exposure = 0.12f, saturation = -0.1f,
-                midHue = (i * 45f) % 360f, midAmt = 0.25f, highHue = (i * 45f + 30f) % 360f, highAmt = 0.15f,
-            )
-        }
-        // ---- Dramatic (8)
-        add("دراماتیک", "DR", listOf("تۆفان", "تاریکی", "جەنگ", "هێز", "سارد و ڕەق", "ئاگر", "گەرماو", "سێبەر")) { i, t ->
-            Grade(
-                contrast = 0.35f + 0.2f * t, saturation = -0.3f + 0.6f * ((i * 3) % 3) / 2f, blacks = -0.2f, highlights = -0.25f,
-                shadows = -0.15f, vignette = 0.45f, warmth = if (i == 5) 0.5f else if (i == 4) -0.4f else 0f, sharpen = 0.3f,
-            )
-        }
-        // ---- B&W (10)
-        add(
-            "ڕەش و سپی", "BW", listOf("کلاسیک", "نوار", "نەرم", "دژایەتی بەرز", "سێپیا", "سیانۆتایپ", "سەلێنیۆم", "زێڕین", "ڕۆژنامە", "فیلمی بێدەنگ"),
-            mono = true,
-            tint = { i ->
-                when (i) {
-                    4 -> Triple(1.12f, 0.98f, 0.78f)
-                    5 -> Triple(0.78f, 0.92f, 1.15f)
-                    6 -> Triple(1.05f, 0.92f, 1.0f)
-                    7 -> Triple(1.15f, 1.02f, 0.75f)
-                    else -> Triple(1f, 1f, 1f)
-                }
-            },
-        ) { i, _ ->
-            Grade(
-                contrast = listOf(0.15f, 0.45f, -0.1f, 0.6f, 0.1f, 0.15f, 0.2f, 0.1f, 0.3f, 0.2f)[i],
-                fade = if (i == 2 || i == 9) 0.15f else 0f,
-                grain = if (i >= 8) 0.4f else 0.1f,
-                vignette = if (i == 9) 0.5f else 0.15f,
-            )
-        }
+        // ---- Featured
+        f("تایبەت", "ڕوون", Grade(contrast = 0.12f, vibrance = 0.25f, sharpen = 0.35f))
+        f("تایبەت", "زیندوو", Grade(saturation = 0.4f, contrast = 0.15f))
+        f("تایبەت", "پاک", Grade(exposure = 0.08f, saturation = -0.1f, warmth = -0.05f, highlights = -0.25f, shadows = 0.25f))
+        f("تایبەت", "گەرم", Grade(warmth = 0.45f, tint = 0.05f, vibrance = 0.1f))
+        f("تایبەت", "سارد", Grade(warmth = -0.45f, contrast = 0.05f))
+        f("تایبەت", "کاڵ", Grade(saturation = -0.15f), curve = matte(0.12f))
+        f("تایبەت", "درەوشاوە", Grade(exposure = 0.14f, highlights = 0.2f, saturation = 0.15f, warmth = 0.1f))
+        f("تایبەت", "تیل و پرتەقاڵی", Grade(shadowHue = 195f, shadowAmt = 0.55f, highHue = 30f, highAmt = 0.45f, contrast = 0.15f))
+        // ---- Life
+        f("ژیان", "ڕۆژانە", Grade(vibrance = 0.25f, warmth = 0.1f, shadows = 0.1f))
+        f("ژیان", "پەمەیی", Grade(tint = 0.25f, midHue = 340f, midAmt = 0.25f, exposure = 0.05f))
+        f("ژیان", "شیرین", Grade(saturation = -0.2f, midHue = 320f, midAmt = 0.2f, exposure = 0.1f), curve = matte(0.1f))
+        f("ژیان", "نەرم", Grade(contrast = -0.25f, highlights = -0.2f, shadows = 0.3f))
+        f("ژیان", "بەهار", Grade(tint = -0.15f, vibrance = 0.35f, warmth = 0.1f, exposure = 0.05f))
+        f("ژیان", "قاوە", Grade(warmth = 0.3f, saturation = -0.35f, midHue = 30f, midAmt = 0.3f), curve = matte(0.08f))
+        f("ژیان", "ڕووناک", Grade(exposure = 0.25f, contrast = -0.1f, highlights = -0.15f))
+        // ---- Food
+        f("خواردن", "بەتام", Grade(warmth = 0.3f, saturation = 0.35f, contrast = 0.12f))
+        f("خواردن", "تازە", Grade(tint = -0.1f, vibrance = 0.45f, exposure = 0.06f, warmth = -0.05f))
+        f("خواردن", "شیرینی", Grade(tint = 0.15f, exposure = 0.12f, saturation = 0.1f, fade = 0.1f))
+        f("خواردن", "گرێڵ", Grade(warmth = 0.55f, contrast = 0.3f, shadows = -0.1f, saturation = 0.2f))
+        f("خواردن", "چا", Grade(warmth = 0.4f, midHue = 25f, midAmt = 0.3f, contrast = 0.1f, saturation = -0.05f))
+        // ---- Movies
+        f("سینەما", "هۆلیوود", Grade(shadowHue = 190f, shadowAmt = 0.7f, highHue = 32f, highAmt = 0.55f, contrast = 0.3f, blacks = -0.15f))
+        f("سینەما", "بلیچ", Grade(saturation = -0.55f, contrast = 0.45f, sharpen = 0.3f))
+        f("سینەما", "ماتریکس", Grade(shadowHue = 120f, shadowAmt = 0.55f, highHue = 100f, highAmt = 0.3f, saturation = -0.2f, contrast = 0.2f))
+        f("سینەما", "بیابان", Grade(warmth = 0.6f, saturation = 0.25f, contrast = 0.3f, highHue = 30f, highAmt = 0.4f))
+        f("سینەما", "شینی سینەمایی", Grade(warmth = -0.35f, saturation = -0.25f, contrast = 0.3f, shadowHue = 210f, shadowAmt = 0.45f))
+        f("سینەما", "پاستێلی فیلم", Grade(tint = 0.1f, midHue = 40f, midAmt = 0.3f, saturation = 0.1f, highHue = 330f, highAmt = 0.2f), curve = matte(0.1f))
+        f("سینەما", "داستانی", Grade(contrast = 0.4f, saturation = -0.1f, vignette = 0.45f, shadowHue = 220f, shadowAmt = 0.3f, highHue = 40f, highAmt = 0.3f))
+        f("سینەما", "دراما", Grade(contrast = 0.35f, saturation = -0.35f, exposure = -0.05f, vignette = 0.35f))
+        // ---- Retro
+        f("ڕێترۆ", "ساڵانی ٧٠", Grade(warmth = 0.3f, grain = 0.35f), r = pts(0f, 0.08f, 0.5f, 0.56f, 1f, 1f), b = pts(0f, 0.12f, 0.5f, 0.45f, 1f, 0.82f), curve = matte(0.06f))
+        f("ڕێترۆ", "پۆلارۆید", Grade(shadowHue = 180f, shadowAmt = 0.45f, highHue = 50f, highAmt = 0.3f, contrast = -0.1f), curve = matte(0.14f, 0.92f))
+        f("ڕێترۆ", "کۆداکرۆم", Grade(saturation = 0.4f, contrast = 0.25f, warmth = 0.1f), mixer = floatArrayOf(1.15f, -0.1f, -0.05f, -0.05f, 1.05f, 0f, 0f, -0.1f, 1.1f))
+        f("ڕێترۆ", "کراس پرۆسێس", r = s(0.08f), gc = s(0.04f), b = pts(0f, 0.2f, 0.5f, 0.5f, 1f, 0.8f), g = Grade(saturation = 0.15f))
+        f("ڕێترۆ", "ساڵانی ٨٠", Grade(tint = 0.3f, shadowHue = 260f, shadowAmt = 0.45f, saturation = 0.2f))
+        f("ڕێترۆ", "VHS", Grade(saturation = -0.2f, fade = 0.2f, warmth = 0.1f, tint = -0.1f, grain = 0.4f))
+        f("ڕێترۆ", "کاغەزی کۆن", Grade(warmth = 0.6f, saturation = -0.6f, fade = 0.2f, vignette = 0.3f))
+        f("ڕێترۆ", "لۆمۆ", Grade(vignette = 0.7f, contrast = 0.35f, saturation = 0.35f, shadowHue = 220f, shadowAmt = 0.25f))
+        // ---- Nature
+        f("سروشت", "سەوزایی", Grade(tint = -0.3f, vibrance = 0.3f), mixer = floatArrayOf(1f, 0f, 0f, -0.05f, 1.15f, -0.05f, 0f, 0f, 1f))
+        f("سروشت", "ئاسمان", Grade(highHue = 210f, highAmt = 0.2f, vibrance = 0.35f, highlights = -0.25f))
+        f("سروشت", "پاییز", Grade(hue = -0.06f, warmth = 0.4f, saturation = 0.25f))
+        f("سروشت", "زستان", Grade(warmth = -0.4f, exposure = 0.1f, saturation = -0.3f, highlights = 0.1f))
+        f("سروشت", "ئاوابوون", Grade(highHue = 25f, highAmt = 0.6f, shadowHue = 280f, shadowAmt = 0.3f, warmth = 0.35f, saturation = 0.25f))
+        f("سروشت", "شاخ", Grade(contrast = 0.25f, sharpen = 0.5f, saturation = -0.05f, warmth = -0.1f, shadows = 0.2f))
+        f("سروشت", "دەریا", Grade(tint = -0.05f, warmth = -0.2f, midHue = 185f, midAmt = 0.3f, vibrance = 0.3f))
+        // ---- Style
+        f("ستایل", "سایبەرپەنک", Grade(shadowHue = 280f, shadowAmt = 0.65f, highHue = 190f, highAmt = 0.55f, contrast = 0.3f, saturation = 0.3f))
+        f("ستایل", "نیۆن", Grade(tint = 0.4f, warmth = -0.3f, saturation = 0.5f, contrast = 0.2f))
+        f("ستایل", "ئینفرارێد", Grade(highlights = 0.15f, contrast = 0.1f), mixer = floatArrayOf(0f, 1f, 0f, 1f, 0f, 0f, 0f, 0f, 1f))
+        f("ستایل", "شینی کاڵ", Grade(warmth = -0.3f, saturation = -0.2f), curve = matte(0.15f))
+        f("ستایل", "دوو تۆن", Grade(shadowHue = 240f, shadowAmt = 0.65f, highHue = 45f, highAmt = 0.65f, saturation = -0.4f))
+        f("ستایل", "تاریک و قوڵ", Grade(exposure = -0.15f, contrast = 0.2f, saturation = -0.3f, shadowHue = 200f, shadowAmt = 0.3f, fade = 0.1f))
+        f("ستایل", "هایکی", Grade(exposure = 0.3f, contrast = -0.2f, saturation = -0.2f, highlights = -0.1f))
+        f("ستایل", "کرۆم", Grade(saturation = 0.2f, contrast = 0.2f), mixer = floatArrayOf(1.1f, -0.05f, -0.05f, -0.05f, 1f, 0.05f, -0.05f, -0.05f, 1.1f))
+        // ---- Night
+        f("شەو", "شەوی شار", Grade(warmth = -0.3f, tint = 0.15f, contrast = 0.2f, exposure = 0.05f, highHue = 40f, highAmt = 0.3f))
+        f("شەو", "مانگەشەو", Grade(exposure = -0.2f, warmth = -0.6f, saturation = -0.4f))
+        f("شەو", "چرای کۆڵان", Grade(warmth = 0.5f, shadowHue = 220f, shadowAmt = 0.3f, exposure = 0.1f))
+        f("شەو", "نیوەشەو", Grade(contrast = 0.35f, blacks = -0.2f, shadowHue = 250f, shadowAmt = 0.4f, saturation = 0.1f))
+        f("شەو", "ڕووناکی شەو", Grade(exposure = 0.3f, shadows = 0.4f, highlights = -0.3f, saturation = 0.1f))
+        // ---- B&W
+        f("ڕەش و سپی", "کلاسیک", Grade(contrast = 0.1f), mono = true)
+        f("ڕەش و سپی", "نوار", Grade(contrast = 0.55f, blacks = -0.2f, vignette = 0.4f), mono = true)
+        f("ڕەش و سپی", "نەرم", Grade(contrast = -0.15f), mono = true, curve = matte(0.1f))
+        f("ڕەش و سپی", "فیلتەری سوور", Grade(contrast = 0.2f), mono = true, monoMix = Triple(0.9f, 0.1f, 0f))
+        f("ڕەش و سپی", "فیلتەری شین", Grade(contrast = 0.1f), mono = true, monoMix = Triple(0.1f, 0.2f, 0.7f))
+        f("ڕەش و سپی", "سێپیا", Grade(contrast = 0.1f), mono = true, tint = Triple(1.12f, 0.98f, 0.78f))
+        f("ڕەش و سپی", "سیانۆتایپ", Grade(contrast = 0.15f), mono = true, tint = Triple(0.78f, 0.92f, 1.15f))
+        f("ڕەش و سپی", "سەلێنیۆم", Grade(contrast = 0.2f), mono = true, tint = Triple(1.05f, 0.92f, 1.02f))
+        f("ڕەش و سپی", "ڕۆژنامە", Grade(contrast = 0.5f, grain = 0.5f), mono = true)
+        // ---- Kurdistan
+        f("کوردستان", "هەولێر", Grade(warmth = 0.45f, contrast = 0.1f, highHue = 40f, highAmt = 0.35f, saturation = 0.1f))
+        f("کوردستان", "نەورۆز", Grade(saturation = 0.5f, vibrance = 0.3f, contrast = 0.2f, warmth = 0.2f, highHue = 15f, highAmt = 0.25f))
+        f("کوردستان", "زاگرۆس", Grade(warmth = -0.25f, tint = -0.15f, contrast = 0.2f, shadowHue = 170f, shadowAmt = 0.35f))
+        f("کوردستان", "قەڵا", Grade(warmth = 0.4f, midHue = 35f, midAmt = 0.3f, saturation = -0.1f), curve = matte(0.06f))
+        f("کوردستان", "سلێمانی", Grade(saturation = -0.15f, exposure = 0.08f, midHue = 300f, midAmt = 0.15f), curve = matte(0.1f))
+        f("کوردستان", "دهۆک", Grade(vibrance = 0.35f, tint = -0.25f, shadows = 0.15f), mixer = floatArrayOf(1f, 0f, 0f, -0.05f, 1.1f, -0.05f, 0f, 0f, 1f))
         return out
     }
 }
@@ -268,7 +266,29 @@ object ColorMath {
         rgb[2] = b.coerceIn(0f, 1f)
     }
 
+    private fun curve(c: FloatArray?, x: Float): Float {
+        if (c == null || c.size < 4) return x
+        val xx = x.coerceIn(0f, 1f)
+        var i = 0
+        while (i + 3 < c.size && c[i + 2] < xx) i += 2
+        val x0 = c[i]; val y0 = c[i + 1]; val x1 = c[i + 2]; val y1 = c[i + 3]
+        val t = if (x1 > x0) ((xx - x0) / (x1 - x0)).coerceIn(0f, 1f) else 0f
+        val st = t * t * (3 - 2 * t) * 0.35f + t * 0.65f
+        return y0 + (y1 - y0) * st
+    }
+
     fun filter(f: FilterPreset, prep: Prepared, rgb: FloatArray) {
+        f.mixer?.let { m ->
+            val r = rgb[0]; val g = rgb[1]; val b = rgb[2]
+            rgb[0] = (m[0] * r + m[1] * g + m[2] * b).coerceIn(0f, 1f)
+            rgb[1] = (m[3] * r + m[4] * g + m[5] * b).coerceIn(0f, 1f)
+            rgb[2] = (m[6] * r + m[7] * g + m[8] * b).coerceIn(0f, 1f)
+        }
+        if (f.curve != null || f.curveR != null || f.curveG != null || f.curveB != null) {
+            rgb[0] = curve(f.curveR, curve(f.curve, rgb[0]))
+            rgb[1] = curve(f.curveG, curve(f.curve, rgb[1]))
+            rgb[2] = curve(f.curveB, curve(f.curve, rgb[2]))
+        }
         if (f.mono) {
             val m = (rgb[0] * f.monoR + rgb[1] * f.monoG + rgb[2] * f.monoB)
             rgb[0] = (m * f.tintR).coerceIn(0f, 1f)
