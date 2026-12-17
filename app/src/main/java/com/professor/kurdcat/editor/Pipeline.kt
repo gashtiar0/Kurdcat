@@ -121,8 +121,8 @@ object Pipeline {
             out += TimestampWrapper(eff, s, e)
         }
         if (p.texts.isNotEmpty()) {
-            val overlays = p.texts.map { AnimatedTextOverlay(ctx, it, w) }
-            out += OverlayEffect(ImmutableList.copyOf(overlays))
+            val overlays: List<androidx.media3.effect.TextureOverlay> = p.texts.map { AnimatedTextOverlay(ctx, it, w) }
+            out += OverlayEffect(ImmutableList.copyOf<androidx.media3.effect.TextureOverlay>(overlays))
         }
         return out
     }

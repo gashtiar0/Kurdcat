@@ -116,6 +116,7 @@ private fun LayerCommon(state: EditorState, t: TextItem, sizeRange: ClosedFloati
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @UnstableApi
 @Composable
 fun TextPanel(state: EditorState, ctrl: PreviewController, onPickFonts: () -> Unit) {
