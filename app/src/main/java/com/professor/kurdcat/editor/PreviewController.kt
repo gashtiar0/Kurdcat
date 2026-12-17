@@ -3,6 +3,7 @@ package com.professor.kurdcat.editor
 import android.content.Context
 import android.graphics.Bitmap
 import android.net.Uri
+import android.os.SystemClock
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -14,12 +15,13 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.image.ImageOutput
 import com.professor.kurdcat.data.Clip
-import com.professor.kurdcat.data.MusicTrack
+import com.professor.kurdcat.data.Project
+import java.io.File
 
 @UnstableApi
 class PreviewController(private val ctx: Context) {
     val player: ExoPlayer = ExoPlayer.Builder(ctx).build()
-    private val music: ExoPlayer = ExoPlayer.Builder(ctx).build().apply { repeatMode = Player.REPEAT_MODE_ONE }
+    private val mixPlayer: ExoPlayer = ExoPlayer.Builder(ctx).build()
 
     var isPlaying by mutableStateOf(false)
         private set
@@ -30,13 +32,21 @@ class PreviewController(private val ctx: Context) {
     var imageFrame by mutableStateOf<Bitmap?>(null)
         private set
 
+    @Volatile private var basePos = 0L
+    @Volatile private var baseAt = 0L
+    @Volatile private var running = false
+
+    /** Live output-time position, safe to call from the GL thread. */
+    fun clock(): Long = if (running) basePos + (SystemClock.elapsedRealtime() - baseAt) else basePos
+
+    private var project: Project? = null
     private var clips: List<Clip> = emptyList()
     private var starts: List<Long> = emptyList()
     private var total = 0L
     private var structureKey: Any? = null
-    private var effects: List<Effect> = emptyList()
-    private var musicUri: String? = null
-    private var musicVolume = 0.8f
+    private var effectsKey: Any? = null
+    private var activeKey = ""
+    private var mixFile: File? = null
 
     init {
         player.setVideoEffects(emptyList())
@@ -50,90 +60,110 @@ class PreviewController(private val ctx: Context) {
         player.addListener(object : Player.Listener {
             override fun onIsPlayingChanged(playing: Boolean) {
                 isPlaying = playing
-                syncMusic()
+                rebase()
+                running = playing
+                syncMix()
             }
 
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                 applyClipParams()
+                updateEffects()
             }
 
             override fun onPlaybackStateChanged(playbackState: Int) {
                 if (playbackState == Player.STATE_ENDED) {
                     player.pause()
-                    music.pause()
+                    mixPlayer.pause()
                     positionMs = total
+                    running = false
                 }
             }
         })
     }
 
-    fun setClips(list: List<Clip>) {
-        clips = list
+    private fun rebase() {
+        basePos = positionMs
+        baseAt = SystemClock.elapsedRealtime()
+    }
+
+    fun setProject(p: Project) {
+        project = p
+        clips = p.clips
         val s = ArrayList<Long>()
         var acc = 0L
-        list.forEach { s += acc; acc += it.outDurationMs }
+        p.clips.forEach { s += acc; acc += it.outDurationMs }
         starts = s
         total = acc
 
-        val key = list.map { listOf(it.id, it.uri, it.startMs, it.endMs) }
-        if (key == structureKey) {
-            applyClipParams()
-            return
-        }
-        structureKey = key
-        val keep = positionMs.coerceAtMost((total - 1).coerceAtLeast(0))
-        if (list.isEmpty()) {
-            player.clearMediaItems()
-            positionMs = 0
-            return
-        }
-        val items = list.map { c ->
-            val b = MediaItem.Builder().setUri(Uri.parse(c.uri))
-            if (c.isImage) {
-                val mime = runCatching { ctx.contentResolver.getType(Uri.parse(c.uri)) }.getOrNull() ?: "image/jpeg"
-                b.setMimeType(mime).setImageDurationMs(c.lengthMs)
+        val key = p.clips.map { listOf(it.id, it.uri, it.startMs, it.endMs) }
+        if (key != structureKey) {
+            structureKey = key
+            val keep = positionMs.coerceAtMost((total - 1).coerceAtLeast(0))
+            if (p.clips.isEmpty()) {
+                player.clearMediaItems()
+                positionMs = 0
             } else {
-                b.setClippingConfiguration(
-                    MediaItem.ClippingConfiguration.Builder()
-                        .setStartPositionMs(c.startMs)
-                        .setEndPositionMs(c.endMs)
-                        .build()
-                )
+                val items = p.clips.map { c ->
+                    val b = MediaItem.Builder().setUri(Uri.parse(c.uri))
+                    if (c.isImage) {
+                        val mime = runCatching { ctx.contentResolver.getType(Uri.parse(c.uri)) }.getOrNull() ?: "image/jpeg"
+                        b.setMimeType(mime).setImageDurationMs(c.lengthMs)
+                    } else {
+                        b.setClippingConfiguration(
+                            MediaItem.ClippingConfiguration.Builder()
+                                .setStartPositionMs(c.startMs)
+                                .setEndPositionMs(c.endMs)
+                                .build()
+                        )
+                    }
+                    b.build()
+                }
+                player.setMediaItems(items)
+                player.prepare()
+                seekTo(keep)
             }
-            b.build()
         }
-        player.setMediaItems(items)
-        player.prepare()
-        seekTo(keep)
         applyClipParams()
+        updateEffects()
     }
 
-    fun setEffects(list: List<Effect>) {
-        if (list == effects) return
-        effects = list
-        val wasPlaying = player.isPlaying
-        val pos = positionMs
-        player.stop()
-        player.setVideoEffects(list)
-        if (player.mediaItemCount > 0) {
-            player.prepare()
-            seekTo(pos)
-            if (wasPlaying) player.play()
+    private fun updateEffects() {
+        val p = project ?: return
+        val idx = player.currentMediaItemIndex.coerceIn(0, (clips.size - 1).coerceAtLeast(0))
+        val clip = clips.getOrNull(idx)
+        val next = clips.getOrNull(idx + 1)
+        activeKey = Pipeline.activeKey(p, positionMs)
+        val key = listOf(
+            idx, clip, next?.transitionIn, next?.transitionMs, p.filterId, p.filterIntensity, p.grade, p.lut,
+            p.lutIntensity, p.aspect, activeKey, p.layers, p.effects,
+        )
+        if (key == effectsKey) return
+        effectsKey = key
+        val list = ArrayList<Effect>()
+        if (clip != null && !clip.isImage) {
+            val (w, h) = Pipeline.size(p, 720)
+            val st = starts[idx]
+            list += Pipeline.clipEffects(p, idx, w, h, forExport = false) { _ -> clock() - st }
         }
+        val look = Pipeline.look(ctx, p)
+        list += Pipeline.previewGlobal(ctx, p, positionMs, look) { clock() }
+        runCatching { player.setVideoEffects(list) }
     }
 
-    fun setMusic(track: MusicTrack?) {
-        musicVolume = track?.volume ?: 0f
-        music.volume = musicVolume
-        if (track?.uri == musicUri) return
-        musicUri = track?.uri
-        if (track == null) {
-            music.stop()
-            music.clearMediaItems()
+    fun refreshEffects() {
+        effectsKey = null
+        updateEffects()
+    }
+
+    fun setMix(file: File?) {
+        mixFile = file
+        if (file == null) {
+            mixPlayer.stop()
+            mixPlayer.clearMediaItems()
         } else {
-            music.setMediaItem(MediaItem.fromUri(Uri.parse(track.uri)))
-            music.prepare()
-            syncMusic()
+            mixPlayer.setMediaItem(MediaItem.fromUri(Uri.fromFile(file)))
+            mixPlayer.prepare()
+            syncMix()
         }
     }
 
@@ -149,13 +179,16 @@ class PreviewController(private val ctx: Context) {
     fun tick() {
         if (clips.isEmpty()) return
         val idx = player.currentMediaItemIndex.coerceIn(0, clips.size - 1)
-        currentIndex = idx
-        val c = clips[idx]
-        if (player.playbackState == Player.STATE_ENDED) {
-            positionMs = total
-            return
+        if (idx != currentIndex) {
+            currentIndex = idx
+            applyClipParams()
         }
-        positionMs = (starts[idx] + (player.currentPosition / c.speed).toLong()).coerceIn(0, total)
+        val c = clips[idx]
+        positionMs = if (player.playbackState == Player.STATE_ENDED) total
+        else (starts[idx] + (player.currentPosition / c.speed).toLong()).coerceIn(0, total)
+        rebase()
+        val p = project ?: return
+        if (Pipeline.activeKey(p, positionMs) != activeKey) updateEffects()
     }
 
     fun seekTo(ms: Long) {
@@ -167,7 +200,9 @@ class PreviewController(private val ctx: Context) {
         player.seekTo(idx, within)
         positionMs = t
         currentIndex = idx
-        syncMusic()
+        rebase()
+        syncMix()
+        updateEffects()
     }
 
     fun togglePlay() {
@@ -183,15 +218,14 @@ class PreviewController(private val ctx: Context) {
         player.pause()
     }
 
-    private fun syncMusic() {
-        if (musicUri == null) return
-        val d = music.duration
-        if (d > 0) music.seekTo(positionMs % d) else music.seekTo(positionMs)
-        if (player.isPlaying) music.play() else music.pause()
+    private fun syncMix() {
+        if (mixFile == null) return
+        mixPlayer.seekTo(positionMs)
+        if (player.isPlaying) mixPlayer.play() else mixPlayer.pause()
     }
 
     fun release() {
         player.release()
-        music.release()
+        mixPlayer.release()
     }
 }

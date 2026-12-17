@@ -70,13 +70,20 @@ import com.professor.kurdcat.data.ProjectStore
 import com.professor.kurdcat.data.formatShort
 import com.professor.kurdcat.editor.Thumb
 import com.professor.kurdcat.editor.Tool
+import com.professor.kurdcat.editor.Templates
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items as lazyItems
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.material.icons.rounded.AutoFixHigh
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
 @Composable
-fun HomeScreen(onOpen: (Project, Tool?) -> Unit) {
+fun HomeScreen(onOpen: (Project, Tool?, String?) -> Unit) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     var refresh by remember { mutableIntStateOf(0) }
@@ -85,9 +92,16 @@ fun HomeScreen(onOpen: (Project, Tool?) -> Unit) {
     var renameFor by remember { mutableStateOf<Project?>(null) }
     var showAbout by remember { mutableStateOf(false) }
 
-    fun newProject(tool: Tool?) {
+    fun newProject(tool: Tool?, template: String? = null) {
         val n = projects.size + 1
-        onOpen(Project(name = "پرۆژەی $n"), tool)
+        onOpen(Project(name = "پرۆژەی $n"), tool, template)
+    }
+    val importer = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) scope.launch {
+            val p = ProjectStore.importPackage(ctx, uri)
+            if (p == null) android.widget.Toast.makeText(ctx, "فایلی .kurdcat دروست نییە", android.widget.Toast.LENGTH_SHORT).show()
+            else onOpen(p, null, null)
+        }
     }
 
     GradientBg(Modifier.fillMaxSize()) {
@@ -118,9 +132,39 @@ fun HomeScreen(onOpen: (Project, Tool?) -> Unit) {
                 QuickTools { tool -> newProject(tool) }
             }
             item(span = { GridItemSpan(maxLineSpan) }) {
+                Column {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("تێمپلەیتەکان", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+                        SoftPill("${Templates.all.size} تێمپلەیت")
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        lazyItems(Templates.all) { t ->
+                            Column(
+                                Modifier
+                                    .width(118.dp)
+                                    .clip(RoundedCornerShape(22.dp))
+                                    .background(Brush.linearGradient(listOf(Color(t.c1), Color(t.c2))))
+                                    .clickable { newProject(null, t.id) }
+                                    .padding(12.dp)
+                            ) {
+                                Text(t.emoji, fontSize = 26.sp)
+                                Spacer(Modifier.height(18.dp))
+                                Text(t.name, color = Color.White, fontFamily = Vazir, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
+                                Text(t.desc, color = Color.White.copy(alpha = 0.85f), fontFamily = Vazir, fontSize = 10.sp, maxLines = 2, lineHeight = 13.sp)
+                            }
+                        }
+                    }
+                }
+            }
+            item(span = { GridItemSpan(maxLineSpan) }) {
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
                     Text("پرۆژەکانم", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-                    if (projects.isNotEmpty()) SoftPill("${projects.size} پرۆژە")
+                    SoftPill("هاوردەکردنی .kurdcat") { importer.launch(arrayOf("*/*")) }
+                    if (projects.isNotEmpty()) {
+                        Spacer(Modifier.width(6.dp))
+                        SoftPill("${projects.size} پرۆژە")
+                    }
                 }
             }
             if (projects.isEmpty()) {
@@ -141,7 +185,7 @@ fun HomeScreen(onOpen: (Project, Tool?) -> Unit) {
                 }
             } else {
                 items(projects, key = { it.id }) { p ->
-                    ProjectCard(p, onClick = { onOpen(p, null) }, onLong = { menuFor = p })
+                    ProjectCard(p, onClick = { onOpen(p, null, null) }, onLong = { menuFor = p })
                 }
             }
             item(span = { GridItemSpan(maxLineSpan) }) {
@@ -217,7 +261,7 @@ fun HomeScreen(onOpen: (Project, Tool?) -> Unit) {
             title = { Text("Kurdcat", style = MaterialTheme.typography.headlineSmall) },
             text = {
                 Text(
-                    "ئەپی ئیدیتی ڤیدیۆ بە زمانی کوردی.\nبڕین، لەتکردن، خێرایی، فلتەر، ڕێکخستنی ڕەنگ، دەق، ستیکەر، مۆسیقا و ناردنەدەرەوە بە کوالیتی 1080p.\n\nدروستکراوە لەلایەن گەشتیار یوسف و تیمی پرۆفیسۆر.",
+                    "ئەپی ئیدیتی ڤیدیۆ بە زمانی کوردی، بەخۆڕایی و بێ لۆگۆ، بەبێ ئینتەرنێت.\n\n• ${com.professor.kurdcat.editor.Filters.presets.size - 1} فلتەر + LUT\n• ${com.professor.kurdcat.editor.FxLibrary.all.size} ئێفێکت\n• ${com.professor.kurdcat.editor.Transitions.all.size - 1} ترانزیشن\n• کیفرەیم و Graph Editor\n• Color Wheels و سکۆپ\n• ${com.professor.kurdcat.editor.FontManager.bundled.size} فۆنتی کوردی + هاوردەکردنی فۆنت\n• مۆسیقا و ساوند ئێفێکت، EQ و کۆمپرێسەر\n• ناردنەدەرەوە تا 4K\n\nدروستکراوە لەلایەن گەشتیار یوسف و تیمی پرۆفیسۆر.",
                     style = MaterialTheme.typography.bodyLarge,
                 )
             },
@@ -305,7 +349,7 @@ private fun QuickTools(onTool: (Tool?) -> Unit) {
         Triple(Icons.Rounded.AutoAwesome, "فلتەر", Tool.Filter),
         Triple(Icons.Rounded.TextFields, "دەق", Tool.Text),
         Triple(Icons.Rounded.MusicNote, "مۆسیقا", Tool.Audio),
-        Triple(Icons.Rounded.EmojiEmotions, "ستیکەر", Tool.Sticker),
+        Triple(Icons.Rounded.AutoFixHigh, "ئێفێکت", Tool.Effects),
     )
     WhiteCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(vertical = 14.dp, horizontal = 8.dp)) {

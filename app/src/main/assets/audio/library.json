@@ -1,0 +1,360 @@
+{
+ "sfx": [
+  {
+   "id": "whoosh1",
+   "name": "هووش",
+   "file": "audio/sfx/whoosh1.m4a",
+   "ms": 699
+  },
+  {
+   "id": "whoosh2",
+   "name": "هووشی خێرا",
+   "file": "audio/sfx/whoosh2.m4a",
+   "ms": 349
+  },
+  {
+   "id": "whoosh3",
+   "name": "هووشی قووڵ",
+   "file": "audio/sfx/whoosh3.m4a",
+   "ms": 1100
+  },
+  {
+   "id": "swipe",
+   "name": "ڕاکێشان",
+   "file": "audio/sfx/swipe.m4a",
+   "ms": 250
+  },
+  {
+   "id": "pop1",
+   "name": "پۆپ",
+   "file": "audio/sfx/pop1.m4a",
+   "ms": 120
+  },
+  {
+   "id": "pop2",
+   "name": "پۆپی بەرز",
+   "file": "audio/sfx/pop2.m4a",
+   "ms": 90
+  },
+  {
+   "id": "click1",
+   "name": "کلیک",
+   "file": "audio/sfx/click1.m4a",
+   "ms": 30
+  },
+  {
+   "id": "click2",
+   "name": "کلیکی نەرم",
+   "file": "audio/sfx/click2.m4a",
+   "ms": 50
+  },
+  {
+   "id": "ding",
+   "name": "دینگ",
+   "file": "audio/sfx/ding.m4a",
+   "ms": 1600
+  },
+  {
+   "id": "ding_low",
+   "name": "دینگی نزم",
+   "file": "audio/sfx/ding_low.m4a",
+   "ms": 2000
+  },
+  {
+   "id": "chime",
+   "name": "زەنگۆڵە",
+   "file": "audio/sfx/chime.m4a",
+   "ms": 2200
+  },
+  {
+   "id": "notify",
+   "name": "ئاگادارکردنەوە",
+   "file": "audio/sfx/notify.m4a",
+   "ms": 900
+  },
+  {
+   "id": "success",
+   "name": "سەرکەوتن",
+   "file": "audio/sfx/success.m4a",
+   "ms": 1200
+  },
+  {
+   "id": "fail",
+   "name": "هەڵە",
+   "file": "audio/sfx/fail.m4a",
+   "ms": 1200
+  },
+  {
+   "id": "laser1",
+   "name": "لەیزەر",
+   "file": "audio/sfx/laser1.m4a",
+   "ms": 349
+  },
+  {
+   "id": "laser2",
+   "name": "لەیزەری کورت",
+   "file": "audio/sfx/laser2.m4a",
+   "ms": 180
+  },
+  {
+   "id": "coin",
+   "name": "پارە",
+   "file": "audio/sfx/coin.m4a",
+   "ms": 600
+  },
+  {
+   "id": "jump",
+   "name": "بازدان",
+   "file": "audio/sfx/jump.m4a",
+   "ms": 300
+  },
+  {
+   "id": "drop",
+   "name": "کەوتن",
+   "file": "audio/sfx/drop.m4a",
+   "ms": 500
+  },
+  {
+   "id": "boing",
+   "name": "بۆینگ",
+   "file": "audio/sfx/boing.m4a",
+   "ms": 800
+  },
+  {
+   "id": "heartbeat",
+   "name": "لێدانی دڵ",
+   "file": "audio/sfx/heartbeat.m4a",
+   "ms": 1600
+  },
+  {
+   "id": "kick",
+   "name": "کیک",
+   "file": "audio/sfx/kick.m4a",
+   "ms": 500
+  },
+  {
+   "id": "snare",
+   "name": "سنەیر",
+   "file": "audio/sfx/snare.m4a",
+   "ms": 300
+  },
+  {
+   "id": "clap",
+   "name": "چەپڵە",
+   "file": "audio/sfx/clap.m4a",
+   "ms": 300
+  },
+  {
+   "id": "drumroll",
+   "name": "درەم ڕۆڵ",
+   "file": "audio/sfx/drumroll.m4a",
+   "ms": 2000
+  },
+  {
+   "id": "crash",
+   "name": "کراش",
+   "file": "audio/sfx/crash.m4a",
+   "ms": 2000
+  },
+  {
+   "id": "riser",
+   "name": "بەرزبوونەوە",
+   "file": "audio/sfx/riser.m4a",
+   "ms": 3000
+  },
+  {
+   "id": "boom",
+   "name": "تەقینەوە",
+   "file": "audio/sfx/boom.m4a",
+   "ms": 2000
+  },
+  {
+   "id": "glitch",
+   "name": "گلیچ",
+   "file": "audio/sfx/glitch.m4a",
+   "ms": 699
+  },
+  {
+   "id": "type",
+   "name": "تایپ",
+   "file": "audio/sfx/type.m4a",
+   "ms": 50
+  },
+  {
+   "id": "typing",
+   "name": "نووسینی کیبۆرد",
+   "file": "audio/sfx/typing.m4a",
+   "ms": 2000
+  },
+  {
+   "id": "camera",
+   "name": "کامێرا",
+   "file": "audio/sfx/camera.m4a",
+   "ms": 400
+  },
+  {
+   "id": "bubble",
+   "name": "بڵق",
+   "file": "audio/sfx/bubble.m4a",
+   "ms": 250
+  },
+  {
+   "id": "water",
+   "name": "دڵۆپی ئاو",
+   "file": "audio/sfx/water.m4a",
+   "ms": 500
+  },
+  {
+   "id": "magic",
+   "name": "جادوو",
+   "file": "audio/sfx/magic.m4a",
+   "ms": 2000
+  },
+  {
+   "id": "alarm",
+   "name": "ئاگاداری",
+   "file": "audio/sfx/alarm.m4a",
+   "ms": 1600
+  },
+  {
+   "id": "clock",
+   "name": "کاتژمێر",
+   "file": "audio/sfx/clock.m4a",
+   "ms": 2000
+  },
+  {
+   "id": "applause",
+   "name": "چەپڵەڕێزان",
+   "file": "audio/sfx/applause.m4a",
+   "ms": 3000
+  },
+  {
+   "id": "daf",
+   "name": "دەف",
+   "file": "audio/sfx/daf.m4a",
+   "ms": 600
+  },
+  {
+   "id": "daf_roll",
+   "name": "ڕیتمی دەف",
+   "file": "audio/sfx/daf_roll.m4a",
+   "ms": 2000
+  },
+  {
+   "id": "tek",
+   "name": "تەک",
+   "file": "audio/sfx/tek.m4a",
+   "ms": 250
+  },
+  {
+   "id": "wow",
+   "name": "وای!",
+   "file": "audio/sfx/wow.m4a",
+   "ms": 1000
+  },
+  {
+   "id": "cartoon",
+   "name": "کارتۆن",
+   "file": "audio/sfx/cartoon.m4a",
+   "ms": 600
+  },
+  {
+   "id": "transition",
+   "name": "گواستنەوە",
+   "file": "audio/sfx/transition.m4a",
+   "ms": 800
+  },
+  {
+   "id": "sparkle",
+   "name": "درەوشانەوە",
+   "file": "audio/sfx/sparkle.m4a",
+   "ms": 1200
+  }
+ ],
+ "music": [
+  {
+   "id": "govend",
+   "name": "گۆڤەند",
+   "mood": "شایی",
+   "file": "audio/music/govend.m4a",
+   "ms": 36285
+  },
+  {
+   "id": "newroz",
+   "name": "ئاگری نەورۆز",
+   "mood": "جەژن",
+   "file": "audio/music/newroz.m4a",
+   "ms": 32000
+  },
+  {
+   "id": "zagros",
+   "name": "شنەی زاگرۆس",
+   "mood": "ئارام",
+   "file": "audio/music/zagros.m4a",
+   "ms": 35333
+  },
+  {
+   "id": "heyran",
+   "name": "هەیران",
+   "mood": "کلاسیک",
+   "file": "audio/music/heyran.m4a",
+   "ms": 36285
+  },
+  {
+   "id": "erbil_nights",
+   "name": "شەوانی هەولێر",
+   "mood": "لۆفای",
+   "file": "audio/music/erbil_nights.m4a",
+   "ms": 38000
+  },
+  {
+   "id": "chill",
+   "name": "نەرم و هێمن",
+   "mood": "چیڵ",
+   "file": "audio/music/chill.m4a",
+   "ms": 35488
+  },
+  {
+   "id": "happy",
+   "name": "ڕۆژێکی خۆش",
+   "mood": "دڵخۆش",
+   "file": "audio/music/happy.m4a",
+   "ms": 34542
+  },
+  {
+   "id": "vlog",
+   "name": "ڤلۆگ",
+   "mood": "گەشت",
+   "file": "audio/music/vlog.m4a",
+   "ms": 38923
+  },
+  {
+   "id": "electro",
+   "name": "شەپۆل",
+   "mood": "ئەلیکترۆنی",
+   "file": "audio/music/electro.m4a",
+   "ms": 32967
+  },
+  {
+   "id": "cinematic",
+   "name": "سینەمایی",
+   "mood": "گەورە",
+   "file": "audio/music/cinematic.m4a",
+   "ms": 29428
+  },
+  {
+   "id": "epic",
+   "name": "پاڵەوان",
+   "mood": "داستانی",
+   "file": "audio/music/epic.m4a",
+   "ms": 34000
+  },
+  {
+   "id": "sad",
+   "name": "بیرەوەری",
+   "mood": "خەمگین",
+   "file": "audio/music/sad.m4a",
+   "ms": 38363
+  }
+ ]
+}

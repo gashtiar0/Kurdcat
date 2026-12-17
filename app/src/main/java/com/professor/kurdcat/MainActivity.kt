@@ -31,7 +31,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private data class EditorRoute(val project: Project, val tool: Tool?)
+private data class EditorRoute(val project: Project, val tool: Tool?, val template: String?)
 
 @androidx.annotation.OptIn(UnstableApi::class)
 @Composable
@@ -39,8 +39,8 @@ private fun App() {
     var route by remember { mutableStateOf<EditorRoute?>(null) }
     val r = route
     if (r == null) {
-        HomeScreen(onOpen = { p, tool -> route = EditorRoute(p, tool) })
+        HomeScreen(onOpen = { p, tool, template -> route = EditorRoute(p, tool, template) })
     } else {
-        EditorScreen(r.project, r.tool, onBack = { route = null })
+        EditorScreen(r.project, r.tool, r.template, onBack = { route = null })
     }
 }
