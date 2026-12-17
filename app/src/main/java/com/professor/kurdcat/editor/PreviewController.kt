@@ -33,8 +33,14 @@ class PreviewController(private val ctx: Context) {
         private set
     var errorText by mutableStateOf<String?>(null)
         private set
-    /** 2 = all effects, 1 = built-in only (no custom shaders), 0 = none. Lowered when the device fails. */
-    private var effectsLevel = 2
+    private val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
+
+    /** Our own GL preview (colour, effects, motion, transitions). */
+    val renderer = PreviewRenderer(
+        clock = { clock() },
+        onSurface = { s -> if (!released) { if (s == null) player.clearVideoSurface() else player.setVideoSurface(s) } },
+        onError = { msg -> mainHandler.post { errorText = msg } },
+    )
 
     fun clearError() { errorText = null }
 
@@ -55,10 +61,10 @@ class PreviewController(private val ctx: Context) {
     private var mixFile: File? = null
 
     init {
-        player.setVideoEffects(emptyList())
         player.setImageOutput(object : ImageOutput {
             override fun onImageAvailable(presentationTimeUs: Long, bitmap: Bitmap) {
                 imageFrame = bitmap
+                renderer.setImage(bitmap)
             }
 
             override fun onDisabled() {}
@@ -69,6 +75,16 @@ class PreviewController(private val ctx: Context) {
                 rebase()
                 running = playing
                 syncMix()
+                renderer.setContinuous(playing)
+                renderer.requestRender()
+            }
+
+            override fun onVideoSizeChanged(videoSize: androidx.media3.common.VideoSize) {
+                if (videoSize.width > 0 && videoSize.height > 0) {
+                    renderer.videoW = (videoSize.width * videoSize.pixelWidthHeightRatio).toInt()
+                    renderer.videoH = videoSize.height
+                    renderer.requestRender()
+                }
             }
 
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
@@ -77,15 +93,7 @@ class PreviewController(private val ctx: Context) {
 
             override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
                 val pos = positionMs
-                if (effectsLevel > 0) {
-                    effectsLevel--
-                    errorText = "پێشبینینی هەندێک ئێفێکت لەسەر ئەم مۆبایلە کێشەی هەبوو (ئاست $effectsLevel). تکایە ئەم نووسینە بنێرە:\n" +
-                        (error.cause?.message ?: error.message ?: error.errorCodeName)
-                    effectsKey = null
-                    updateEffects()
-                } else {
-                    errorText = "هەڵەی لێدان: " + (error.cause?.message ?: error.message ?: error.errorCodeName)
-                }
+                errorText = "هەڵەی لێدان: " + (error.cause?.message ?: error.message ?: error.errorCodeName)
                 player.prepare()
                 seekTo(pos)
             }
@@ -149,29 +157,18 @@ class PreviewController(private val ctx: Context) {
 
     private fun updateEffects() {
         val p = project ?: return
-        activeKey = Pipeline.activeKey(p, positionMs)
-        val motionKey = p.clips.map { listOf(it.outDurationMs, it.keyframes, it.base, it.transitionIn, it.transitionMs, it.rotation, it.flipH, it.flipV) }
-        val key = listOf(
-            motionKey, p.filterId, p.filterIntensity, p.grade, p.lut, p.lutIntensity, p.aspect, activeKey, p.layers, p.effects, effectsLevel,
-        )
+        val motionKey = p.clips.map {
+            listOf(it.outDurationMs, it.keyframes, it.base, it.transitionIn, it.transitionMs, it.rotation, it.flipH, it.flipV, it.crop, it.fill, it.isImage)
+        }
+        val key = listOf(motionKey, p.filterId, p.filterIntensity, p.grade, p.lut, p.lutIntensity, p.aspect, p.layers, p.effects)
         if (key == effectsKey) return
         effectsKey = key
-        val list = Pipeline.preview(ctx, p, positionMs) { clock() }
-        val final = when (effectsLevel) {
-            2 -> list
-            1 -> list.filter { it !is ShaderFx && it !is TimelineMotionEffect }
-            else -> list.filterIsInstance<androidx.media3.effect.Presentation>()
-        }
-        runCatching { player.setVideoEffects(final) }
-        // a paused player only processes new frames after a seek – refresh so changes show at once
-        if (!player.isPlaying && player.mediaItemCount > 0) {
-            player.seekTo(player.currentMediaItemIndex, player.currentPosition)
-        }
+        renderer.scene = PreviewScene.build(ctx, p)
     }
 
     /** Re-renders the current frame (a paused player does not redraw by itself). */
     fun refreshFrame() {
-        if (!player.isPlaying && player.mediaItemCount > 0) player.seekTo(player.currentMediaItemIndex, player.currentPosition)
+        renderer.requestRender()
     }
 
     fun refreshEffects() {
@@ -211,8 +208,7 @@ class PreviewController(private val ctx: Context) {
         positionMs = if (player.playbackState == Player.STATE_ENDED) total
         else (starts[idx] + (player.currentPosition / c.speed).toLong()).coerceIn(0, total)
         rebase()
-        val p = project ?: return
-        if (Pipeline.activeKey(p, positionMs) != activeKey) updateEffects()
+        if (!running) renderer.requestRender()
     }
 
     fun seekTo(ms: Long) {
@@ -248,7 +244,12 @@ class PreviewController(private val ctx: Context) {
         if (player.isPlaying) mixPlayer.play() else mixPlayer.pause()
     }
 
+    private var released = false
+
     fun release() {
+        released = true
+        player.clearVideoSurface()
+        renderer.release()
         player.release()
         mixPlayer.release()
     }

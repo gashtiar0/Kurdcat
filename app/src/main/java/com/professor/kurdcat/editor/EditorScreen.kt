@@ -385,17 +385,16 @@ private fun Preview(state: EditorState, ctrl: PreviewController, onAddClip: () -
             } else {
                 AndroidView(
                     factory = { c ->
-                        PlayerView(c).apply {
-                            useController = false
-                            player = ctrl.player
-                            resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FILL
-                            setShutterBackgroundColor(android.graphics.Color.TRANSPARENT)
-                            setKeepContentOnPlayerReset(true)
+                        android.opengl.GLSurfaceView(c).apply {
+                            setEGLContextClientVersion(2)
+                            preserveEGLContextOnPause = true
+                            setRenderer(ctrl.renderer)
+                            renderMode = android.opengl.GLSurfaceView.RENDERMODE_WHEN_DIRTY
+                            ctrl.renderer.view = this
                         }
                     },
                     modifier = Modifier.fillMaxSize(),
                 )
-                ImageClipPreview(state, ctrl, pxW, pxH)
                 Box(
                     Modifier
                         .fillMaxSize()
