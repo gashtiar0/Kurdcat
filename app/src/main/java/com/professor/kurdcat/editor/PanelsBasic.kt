@@ -132,7 +132,7 @@ fun TimeRangeRow(label: String, start: Long, end: Long, total: Long, onChange: (
     val t = total.coerceAtLeast(1000).toFloat()
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(label, style = MaterialTheme.typography.bodyMedium, color = KC.Muted, modifier = Modifier.weight(1f))
-        Text("${formatShort(start)} — ${formatShort(end)}", style = MaterialTheme.typography.labelLarge)
+        Text("\u2066${formatShort(start)} — ${formatShort(end)}\u2069", style = MaterialTheme.typography.labelLarge)
     }
     KRangeSlider(start.toFloat().coerceIn(0f, t)..end.toFloat().coerceIn(0f, t), 0f..t) { r ->
         val s = r.start.toLong()

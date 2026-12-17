@@ -156,7 +156,7 @@ fun TimelineCard(
         }
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
             Column {
-                Tracks(state, ctrl, onAddClip, if (compact) 92.dp else 168.dp)
+                Tracks(state, ctrl, onAddClip, if (compact) 84.dp else 168.dp)
                 if (!compact) Transport(state, ctrl, onAddClip)
             }
         }
@@ -710,5 +710,5 @@ private fun Transport(state: EditorState, ctrl: PreviewController, onAddClip: ()
 @UnstableApi
 @Composable
 private fun TimePill(ctrl: PreviewController, total: Long) {
-    SoftPill("${formatShort(ctrl.positionMs)} / ${formatShort(total)}")
+    SoftPill("\u2066${formatShort(ctrl.positionMs)} / ${formatShort(total)}\u2069")
 }

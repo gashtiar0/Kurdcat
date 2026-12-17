@@ -321,12 +321,12 @@ fun EditorScreen(initial: Project, initialTool: Tool?, onBack: () -> Unit) {
                         onPickFonts = { pickFonts.launch(arrayOf("*/*")) },
                         onPickLut = { pickLut.launch(arrayOf("*/*")) },
                         onRecordPermission = hasMic,
-                        maxHeight = screenH * 0.36f,
+                        maxHeight = screenH * 0.38f,
                     )
                 }
             }
 
-            Row(
+            if (!panelOpen) Row(
                 Modifier
                     .padding(10.dp)
                     .fillMaxWidth()
@@ -359,6 +359,10 @@ private fun Preview(state: EditorState, ctrl: PreviewController, onAddClip: () -
         val boxH = (boxW.value / ar).dp
         val pxW = with(density) { boxW.toPx() }
         val pxH = with(density) { boxH.toPx() }
+        LaunchedEffect(boxW, boxH) {
+            delay(250)
+            ctrl.refreshFrame()
+        }
         Box(
             Modifier
                 .size(boxW, boxH)
@@ -384,7 +388,7 @@ private fun Preview(state: EditorState, ctrl: PreviewController, onAddClip: () -
                         PlayerView(c).apply {
                             useController = false
                             player = ctrl.player
-                            resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
+                            resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FILL
                             setShutterBackgroundColor(android.graphics.Color.TRANSPARENT)
                             setKeepContentOnPlayerReset(true)
                         }

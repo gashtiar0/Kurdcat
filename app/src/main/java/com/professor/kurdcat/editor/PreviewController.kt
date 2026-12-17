@@ -160,13 +160,18 @@ class PreviewController(private val ctx: Context) {
         val final = when (effectsLevel) {
             2 -> list
             1 -> list.filter { it !is ShaderFx && it !is TimelineMotionEffect }
-            else -> emptyList()
+            else -> list.filterIsInstance<androidx.media3.effect.Presentation>()
         }
         runCatching { player.setVideoEffects(final) }
         // a paused player only processes new frames after a seek – refresh so changes show at once
         if (!player.isPlaying && player.mediaItemCount > 0) {
             player.seekTo(player.currentMediaItemIndex, player.currentPosition)
         }
+    }
+
+    /** Re-renders the current frame (a paused player does not redraw by itself). */
+    fun refreshFrame() {
+        if (!player.isPlaying && player.mediaItemCount > 0) player.seekTo(player.currentMediaItemIndex, player.currentPosition)
     }
 
     fun refreshEffects() {
