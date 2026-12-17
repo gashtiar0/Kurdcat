@@ -137,7 +137,7 @@ private fun toolIcon(t: Tool) = when (t) {
 
 @UnstableApi
 @Composable
-fun EditorScreen(initial: Project, initialTool: Tool?, template: String? = null, onBack: () -> Unit) {
+fun EditorScreen(initial: Project, initialTool: Tool?, onBack: () -> Unit) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val state = remember(initial.id) {
@@ -235,15 +235,6 @@ fun EditorScreen(initial: Project, initialTool: Tool?, template: String? = null,
     val openAddClips = { addClips.launch(arrayOf("video/*", "image/*")) }
 
     LaunchedEffect(Unit) { if (initial.clips.isEmpty()) openAddClips() }
-    var templatePending by remember { mutableStateOf(template) }
-    LaunchedEffect(project.clips.size, templatePending) {
-        val t = templatePending
-        if (t != null && project.clips.isNotEmpty()) {
-            templatePending = null
-            state.update { Templates.apply(ctx, it, t) }
-            Toast.makeText(ctx, "تێمپلەیت جێبەجێ کرا", Toast.LENGTH_SHORT).show()
-        }
-    }
 
     val leave = {
         ctrl.pause()
@@ -258,13 +249,16 @@ fun EditorScreen(initial: Project, initialTool: Tool?, template: String? = null,
     var showExport by remember { mutableStateOf(false) }
 
     GradientBg(Modifier.fillMaxSize()) {
-        Column(
-            Modifier
-                .fillMaxSize()
-                .statusBarsPadding()
-                .navigationBarsPadding()
-                .imePadding()
-        ) {
+      BoxWithConstraints(
+          Modifier
+              .fillMaxSize()
+              .statusBarsPadding()
+              .navigationBarsPadding()
+              .imePadding()
+      ) {
+        val screenH = maxHeight
+        val panelOpen = state.tool != null
+        Column(Modifier.fillMaxSize()) {
             Row(
                 Modifier
                     .fillMaxWidth()
@@ -295,11 +289,24 @@ fun EditorScreen(initial: Project, initialTool: Tool?, template: String? = null,
 
             Preview(state, ctrl, openAddClips, Modifier.weight(1f).fillMaxWidth())
 
+            ctrl.errorText?.let { err ->
+                Text(
+                    err, color = Color.White, fontSize = 11.sp, fontFamily = Vazir, maxLines = 3,
+                    modifier = Modifier
+                        .padding(horizontal = 12.dp, vertical = 4.dp)
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(KC.Red)
+                        .clickable { ctrl.clearError() }
+                        .padding(8.dp),
+                )
+            }
+
             WhiteCard(
                 Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 10.dp)
-            ) { TimelineCard(state, ctrl, openAddClips) }
+            ) { TimelineCard(state, ctrl, openAddClips, compact = panelOpen) }
 
             AnimatedVisibility(state.tool != null) {
                 WhiteCard(
@@ -314,6 +321,7 @@ fun EditorScreen(initial: Project, initialTool: Tool?, template: String? = null,
                         onPickFonts = { pickFonts.launch(arrayOf("*/*")) },
                         onPickLut = { pickLut.launch(arrayOf("*/*")) },
                         onRecordPermission = hasMic,
+                        maxHeight = screenH * 0.36f,
                     )
                 }
             }
@@ -333,6 +341,7 @@ fun EditorScreen(initial: Project, initialTool: Tool?, template: String? = null,
                 }
             }
         }
+      }
     }
 
     if (showExport) ExportDialog(state, onDismiss = { showExport = false })

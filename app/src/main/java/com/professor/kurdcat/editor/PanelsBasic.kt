@@ -28,6 +28,8 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AcUnit
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.ContentCut
 import androidx.compose.material.icons.rounded.Crop
@@ -151,16 +153,22 @@ fun ToolPanel(
     onPickLut: () -> Unit,
     onRecordPermission: () -> Boolean,
     modifier: Modifier = Modifier,
+    maxHeight: androidx.compose.ui.unit.Dp = 300.dp,
 ) {
     val tool = state.tool ?: return
     Column(
         modifier
             .fillMaxWidth()
-            .heightIn(max = 300.dp)
+            .heightIn(max = maxHeight)
             .padding(horizontal = 14.dp, vertical = 10.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(panelTitle(tool), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+            RoundIconButton(
+                if (ctrl.isPlaying) androidx.compose.material.icons.Icons.Rounded.Pause else androidx.compose.material.icons.Icons.Rounded.PlayArrow,
+                size = 30.dp, bg = KC.Navy, tint = Color.White,
+            ) { ctrl.togglePlay() }
+            Spacer(Modifier.width(6.dp))
             RoundIconButton(Icons.Rounded.Close, size = 30.dp, bg = KC.CardSoft) { state.tool = null }
         }
         Spacer(Modifier.height(6.dp))

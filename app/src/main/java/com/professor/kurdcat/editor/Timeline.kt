@@ -137,10 +137,11 @@ fun TimelineCard(
     ctrl: PreviewController,
     onAddClip: () -> Unit,
     modifier: Modifier = Modifier,
+    compact: Boolean = false,
 ) {
     val project = state.project
-    Column(modifier.padding(top = 10.dp)) {
-        Row(
+    Column(modifier.padding(top = if (compact) 4.dp else 10.dp)) {
+        if (!compact) Row(
             Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp),
@@ -155,8 +156,8 @@ fun TimelineCard(
         }
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
             Column {
-                Tracks(state, ctrl, onAddClip)
-                Transport(state, ctrl, onAddClip)
+                Tracks(state, ctrl, onAddClip, if (compact) 92.dp else 168.dp)
+                if (!compact) Transport(state, ctrl, onAddClip)
             }
         }
     }
@@ -164,7 +165,7 @@ fun TimelineCard(
 
 @UnstableApi
 @Composable
-private fun Tracks(state: EditorState, ctrl: PreviewController, onAddClip: () -> Unit) {
+private fun Tracks(state: EditorState, ctrl: PreviewController, onAddClip: () -> Unit, height: Dp) {
     val project = state.project
     val density = LocalDensity.current
     var zoom by remember { mutableFloatStateOf(1f) }
@@ -201,7 +202,7 @@ private fun Tracks(state: EditorState, ctrl: PreviewController, onAddClip: () ->
     BoxWithConstraints(
         Modifier
             .fillMaxWidth()
-            .height(168.dp)
+            .height(height)
             .pointerInput(Unit) {
                 awaitEachGesture {
                     awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)

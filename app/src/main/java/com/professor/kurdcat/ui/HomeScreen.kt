@@ -70,7 +70,6 @@ import com.professor.kurdcat.data.ProjectStore
 import com.professor.kurdcat.data.formatShort
 import com.professor.kurdcat.editor.Thumb
 import com.professor.kurdcat.editor.Tool
-import com.professor.kurdcat.editor.Templates
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.lazy.LazyRow
@@ -83,7 +82,7 @@ import java.util.Date
 import java.util.Locale
 
 @Composable
-fun HomeScreen(onOpen: (Project, Tool?, String?) -> Unit) {
+fun HomeScreen(onOpen: (Project, Tool?) -> Unit) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     var refresh by remember { mutableIntStateOf(0) }
@@ -92,15 +91,15 @@ fun HomeScreen(onOpen: (Project, Tool?, String?) -> Unit) {
     var renameFor by remember { mutableStateOf<Project?>(null) }
     var showAbout by remember { mutableStateOf(false) }
 
-    fun newProject(tool: Tool?, template: String? = null) {
+    fun newProject(tool: Tool?) {
         val n = projects.size + 1
-        onOpen(Project(name = "پرۆژەی $n"), tool, template)
+        onOpen(Project(name = "پرۆژەی $n"), tool)
     }
     val importer = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) scope.launch {
             val p = ProjectStore.importPackage(ctx, uri)
             if (p == null) android.widget.Toast.makeText(ctx, "فایلی .kurdcat دروست نییە", android.widget.Toast.LENGTH_SHORT).show()
-            else onOpen(p, null, null)
+            else onOpen(p, null)
         }
     }
 
@@ -132,32 +131,6 @@ fun HomeScreen(onOpen: (Project, Tool?, String?) -> Unit) {
                 QuickTools { tool -> newProject(tool) }
             }
             item(span = { GridItemSpan(maxLineSpan) }) {
-                Column {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("تێمپلەیتەکان", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-                        SoftPill("${Templates.all.size} تێمپلەیت")
-                    }
-                    Spacer(Modifier.height(8.dp))
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        lazyItems(Templates.all) { t ->
-                            Column(
-                                Modifier
-                                    .width(118.dp)
-                                    .clip(RoundedCornerShape(22.dp))
-                                    .background(Brush.linearGradient(listOf(Color(t.c1), Color(t.c2))))
-                                    .clickable { newProject(null, t.id) }
-                                    .padding(12.dp)
-                            ) {
-                                Text(t.emoji, fontSize = 26.sp)
-                                Spacer(Modifier.height(18.dp))
-                                Text(t.name, color = Color.White, fontFamily = Vazir, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
-                                Text(t.desc, color = Color.White.copy(alpha = 0.85f), fontFamily = Vazir, fontSize = 10.sp, maxLines = 2, lineHeight = 13.sp)
-                            }
-                        }
-                    }
-                }
-            }
-            item(span = { GridItemSpan(maxLineSpan) }) {
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
                     Text("پرۆژەکانم", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
                     SoftPill("هاوردەکردنی .kurdcat") { importer.launch(arrayOf("*/*")) }
@@ -185,7 +158,7 @@ fun HomeScreen(onOpen: (Project, Tool?, String?) -> Unit) {
                 }
             } else {
                 items(projects, key = { it.id }) { p ->
-                    ProjectCard(p, onClick = { onOpen(p, null, null) }, onLong = { menuFor = p })
+                    ProjectCard(p, onClick = { onOpen(p, null) }, onLong = { menuFor = p })
                 }
             }
             item(span = { GridItemSpan(maxLineSpan) }) {

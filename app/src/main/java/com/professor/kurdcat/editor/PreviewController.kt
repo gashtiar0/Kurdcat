@@ -31,6 +31,12 @@ class PreviewController(private val ctx: Context) {
         private set
     var imageFrame by mutableStateOf<Bitmap?>(null)
         private set
+    var errorText by mutableStateOf<String?>(null)
+        private set
+    /** 2 = all effects, 1 = built-in only (no custom shaders), 0 = none. Lowered when the device fails. */
+    private var effectsLevel = 2
+
+    fun clearError() { errorText = null }
 
     @Volatile private var basePos = 0L
     @Volatile private var baseAt = 0L
@@ -68,6 +74,21 @@ class PreviewController(private val ctx: Context) {
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                 applyClipParams()
                 updateEffects()
+            }
+
+            override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+                val pos = positionMs
+                if (effectsLevel > 0) {
+                    effectsLevel--
+                    errorText = "پێشبینینی هەندێک ئێفێکت لەسەر ئەم مۆبایلە کێشەی هەبوو (ئاست $effectsLevel). تکایە ئەم نووسینە بنێرە:\n" +
+                        (error.cause?.message ?: error.message ?: error.errorCodeName)
+                    effectsKey = null
+                    updateEffects()
+                } else {
+                    errorText = "هەڵەی لێدان: " + (error.cause?.message ?: error.message ?: error.errorCodeName)
+                }
+                player.prepare()
+                seekTo(pos)
             }
 
             override fun onPlaybackStateChanged(playbackState: Int) {
@@ -147,7 +168,12 @@ class PreviewController(private val ctx: Context) {
         }
         val look = Pipeline.look(ctx, p)
         list += Pipeline.previewGlobal(ctx, p, positionMs, look) { clock() }
-        runCatching { player.setVideoEffects(list) }
+        val final = when (effectsLevel) {
+            2 -> list
+            1 -> list.filter { it !is ShaderFx && it !is ClipMotionEffect && it !is androidx.media3.effect.TimestampWrapper }
+            else -> emptyList()
+        }
+        runCatching { player.setVideoEffects(final) }
     }
 
     fun refreshEffects() {
